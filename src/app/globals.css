@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/*
+ * Theme: <html> carries theme-light | theme-dark | theme-system.
+ * "system" follows the OS via prefers-color-scheme, with no client script.
+ */
+@custom-variant dark {
+  &:where(.theme-dark, .theme-dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(.theme-system, .theme-system *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  --bg: #f6f7f5;
+  --card: #ffffff;
+  --fg: #16181d;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --subtle: #f0f2ef;
+  --primary: #0d7a5f;
+  --primary-soft: #e3f4ee;
+  --primary-fg: #ffffff;
+  --danger: #dc2626;
+  --danger-soft: #fdecec;
+  --warning: #c2710c;
+  --warning-soft: #fdf3e2;
+  --success: #15803d;
+  --chart-income: #10b981;
+  color-scheme: light;
+}
+
+:root.theme-dark {
+  --bg: #0e1013;
+  --card: #171a1f;
+  --fg: #eceef1;
+  --muted: #9aa1ac;
+  --border: #2a2f37;
+  --subtle: #1e2228;
+  --primary: #34d3a4;
+  --primary-soft: #133229;
+  --primary-fg: #06231a;
+  --danger: #f87171;
+  --danger-soft: #3a1a1a;
+  --warning: #fbbf24;
+  --warning-soft: #3a2c10;
+  --success: #4ade80;
+  --chart-income: #34d399;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root.theme-system {
+    --bg: #0e1013;
+    --card: #171a1f;
+    --fg: #eceef1;
+    --muted: #9aa1ac;
+    --border: #2a2f37;
+    --subtle: #1e2228;
+    --primary: #34d3a4;
+    --primary-soft: #133229;
+    --primary-fg: #06231a;
+    --danger: #f87171;
+    --danger-soft: #3a1a1a;
+    --warning: #fbbf24;
+    --warning-soft: #3a2c10;
+    --success: #4ade80;
+    --chart-income: #34d399;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-success: var(--success);
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+
+/* Numbers align nicely in tables and cards */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottom nav clears the iPhone home indicator */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@utility card {
+  @apply rounded-2xl border border-border bg-card;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-primary-fg hover:opacity-90;
+}
+@utility btn-secondary {
+  @apply btn border border-border bg-card text-fg hover:bg-subtle;
+}
+@utility btn-ghost {
+  @apply btn text-fg hover:bg-subtle;
+}
+@utility btn-danger {
+  @apply btn bg-danger text-white hover:opacity-90;
+}
+@utility input {
+  @apply w-full rounded-xl border border-border bg-card px-3 py-2.5 text-base text-fg placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:text-sm;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-medium text-fg;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .card {
+    border-color: #ddd;
+    break-inside: avoid;
+  }
+}

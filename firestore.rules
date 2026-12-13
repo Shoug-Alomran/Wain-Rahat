@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// Wain Rahat? keeps every read and write on the server: Server Actions and
+// Route Handlers use the Firebase Admin SDK (which bypasses these rules)
+// after verifying the session cookie, and always scope queries to
+// users/{uid} from that cookie.
+//
+// The browser SDK is used only for Firebase Auth, so direct client access
+// to Firestore is denied outright. This is the per-user isolation boundary
+// (the equivalent of row-level security): there is no client path to data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,105 @@
+# Sample Saudi bank SMS messages for testing the parser (fake data).
+# Paste everything below these comment lines into the "Paste SMS" box. Messages are separated by blank lines.
+# The last five are intentionally NOT transactions (OTP, declined, balance alert, promotion, login notice).
+
+شراء عبر نقاط البيع
+بطاقة:4567;مدى-ابل باي
+مبلغ:SAR 45.50
+لدى:HUNGERSTATION
+في:24-12-10 21:35
+
+PoS Purchase
+By:8812;mada-Apple Pay
+Amount:SAR 120.00
+At:ALDREES 4512
+Date:2024-12-09 08:05
+
+شراء إنترنت
+بطاقة:4567;فيزا
+من:NETFLIX.COM
+مبلغ:USD 15.99 (SAR 60.25)
+في:24-12-05 03:10
+
+حوالة داخلية صادرة
+من:***2210
+مبلغ:SAR 500.00
+إلى:محمد عبدالله
+في:24-12-08 14:20
+مصرف الراجحي
+
+حوالة واردة
+مبلغ:SAR 8,500.00
+من:شركة الأفق المحدودة
+إلى:***2210
+في:24-11-27 09:00
+الراجحي
+
+شراء عبر الإنترنت
+بطاقة: مدى ****3344
+لدى: KUDU
+المبلغ: 32.00 SAR
+التاريخ: 10/12/2024 13:45
+SNB الأهلي
+
+SNB: Purchase of SAR 89.75 at JAHEZ with mada card ending 3344 on 08/12/2024 at 9:41 PM. Available balance: SAR 4,210.15
+
+بنك الرياض
+عملية شراء بمبلغ 250.00 ريال
+لدى: PANDA RETAIL CO
+بطاقة ائتمانية ****9001
+بتاريخ 2024-12-07 18:22
+
+Riyad Bank: Your credit card ****9001 was used for SAR 1,250.00 at IKEA RIYADH on 2024-12-01 16:10.
+
+SAB: Debit card purchase SAR 18.50 at STARBUCKS KSA. Card **5566. 11-Dec-2024 07:55
+
+ساب: سحب نقدي من الصراف الآلي
+المبلغ: 1,000.00 ريال
+البطاقة: ***5566
+الموقع: ATM OLAYA
+التاريخ: 05/12/2024 22:30
+
+مصرف الإنماء
+شراء نقاط بيع
+المبلغ: 64.00 ر.س
+المتجر: نون NOON
+البطاقة: **7012
+التاريخ: 2024/12/06 11:15 م
+
+Alinma Bank: Refund of SAR 199.00 from NAMSHI credited to card **7012 on 03/12/2024 10:02
+
+بنك البلاد
+خصم من حساب ****6655
+مبلغ 75.00 ريال
+لدى STC
+في 2024-12-04 19:40
+
+stc pay: You paid SAR 23.00 to Barns Coffee on 12/12/2024 08:30 AM
+
+STC Pay
+تم تحويل 150.00 ريال إلى سارة أحمد
+بتاريخ 11/12/2024 20:15
+
+urpay: تم استلام 300 ريال من خالد العتيبي في 10/12/2024 04:30 م
+
+ANB: SAR 42.00 spent at MCDONALDS on card ending 1188 on 09-12-2024 13:05
+
+شراء
+بطاقة:٤٥٦٧;مدى
+مبلغ:SAR ١٢٣٫٥٠
+لدى:JAHEZ
+في:٢٤-١٢-١١ ٠٩:١٥
+
+Purchase SAR 10.00 at UBER card 4847123456789012 on 2024-12-10
+
+سداد فاتورة الكهرباء SEC بمبلغ 310.40 ريال من حساب ****2210 بتاريخ 01/12/2024
+
+رمز التحقق: 482910 لعملية شراء بمبلغ 120.00 ريال لدى AMAZON. لا تشارك الرمز مع أحد
+
+Al Rajhi: Purchase of SAR 350.00 at EXTRA declined - insufficient balance
+
+رصيدك الحالي في حساب ****2210 هو 12,450.00 ريال
+
+Get 20% cashback up to SAR 100 on Jahez orders this weekend!
+
+Welcome to online banking. Your login was successful.
