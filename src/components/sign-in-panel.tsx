@@ -45,6 +45,8 @@ export function authErrorMessage(err: unknown, t: Dict): string {
     case "auth/cancelled-popup-request":
       return t.auth.popupClosed;
     default:
+      // Dev only: surface the real cause in the console (never shown in the UI).
+      if (process.env.NODE_ENV === "development") console.error("[auth]", code || err);
       return t.common.somethingWrong;
   }
 }
