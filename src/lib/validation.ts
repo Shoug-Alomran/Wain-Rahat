@@ -3,6 +3,7 @@
  * its input with one of these schemas before touching the database.
  */
 import { z } from "zod";
+import { PLAN_FREQUENCIES } from "@/lib/plan";
 import { BANKS, resolveBank } from "@/lib/sms/banks";
 
 /** Removes control characters (keeps \n and \t) and trims. */
@@ -207,6 +208,21 @@ export const categoryUpdateInput = categoryInput.extend({ id: docId });
 export const budgetInput = z.object({
   categoryId: docId,
   monthlyLimit: z.coerce.number().positive().max(99_999_999),
+});
+
+// --------------------------------------------------------------- plan ------
+
+export const incomeInput = z.object({
+  id: docId.optional(),
+  name: text(60).pipe(z.string().min(1)),
+  amount,
+  frequency: z.enum(PLAN_FREQUENCIES),
+});
+
+/** 0 or empty removes the goal. */
+export const savingsGoalInput = z.object({
+  amount: z.coerce.number().min(0).max(999_999_999).transform((n) => Math.round(n * 100) / 100),
+  frequency: z.enum(PLAN_FREQUENCIES),
 });
 
 // ------------------------------------------------------------ profile ------

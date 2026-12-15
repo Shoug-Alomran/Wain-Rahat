@@ -23,6 +23,7 @@ categorizes and analyzes your spending.
   - Optional monthly budgets per category, with alerts.
 - **Transactions**: search, filter (category, type, kind, bank, dates, amounts), sort and paginate. Export to **CSV**, and get a **monthly summary as PDF** (a print-optimized page saved with the browser's "Save as PDF"; it renders Arabic/RTL correctly).
 - **Accounts**: add bank accounts, cards and wallets with their current balance, and see each balance plus the total. Pasted SMS are matched to an account by bank and card or account last 4. **Transfers between your own accounts** can be recorded directly, are paired automatically when both SMS arrive (same amount, out of one account and into another, within an hour), or can be linked by hand. They move balances but are left out of spending and income.
+- **Spending plan**: enter the money you receive regularly (per day, week, month or year) and how much you want to save. The app shows what is left to spend this month, how much you can spend per day, week, month and year, and a prediction from your last 90 days of spending (it needs at least 14 days).
 - **Bilingual** Arabic (RTL) and English (LTR). Mobile-first, with light, dark and system themes. Times show in 12-hour format and amounts as `1,250.00 SAR` / `١٬٢٥٠٫٠٠ ر.س`.
 
 ## Security
@@ -42,7 +43,8 @@ categorizes and analyzes your spending.
 ## Data model (Cloud Firestore)
 
 ```
-users/{uid}                         profile: displayName, language, theme, storeRawSms, budgetAlertPct
+users/{uid}                         profile: displayName, language, theme, storeRawSms, budgetAlertPct,
+                                    savingsGoal { amount, frequency }
 users/{uid}/categories/{id}         slug, name (null = translated default), color, icon, isDefault
 users/{uid}/transactions/{id}       amount, currency, type, kind, categoryId, merchant, merchantKey,
                                     occurredAt, bank, cardLast4, paymentMethod, source, rawSms, note,
@@ -53,6 +55,7 @@ users/{uid}/transactions/{id}       amount, currency, type, kind, categoryId, me
 users/{uid}/merchantRules/{sha1}    pattern → categoryId (remembered corrections)
 users/{uid}/budgets/{categoryId}    monthlyLimit
 users/{uid}/accounts/{id}           name, bank, type, last4[], color, openingBalance, balanceDate, archived
+users/{uid}/incomes/{id}            name, amount, frequency (day | week | month | year)
 rateLimits/{key}                    hits, windowStart, expiresAt (server only)
 ```
 

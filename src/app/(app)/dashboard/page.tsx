@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowDown, ArrowUp, CalendarClock, FileDown, Landmark, MessageSquareText, Minus, TriangleAlert, Wallet,
+  ArrowDown, ArrowUp, CalendarClock, FileDown, HandCoins, Landmark, MessageSquareText, Minus, TriangleAlert, Wallet,
 } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { EmptyState } from "@/components/ui";
@@ -8,13 +8,14 @@ import {
   biggestExpenses, budgetProgress, detectRecurring, percentChange, spendingByCategory, spendingByHour,
   spendingByWeekday, summarize, timeSeries, topMerchants,
 } from "@/lib/analytics";
-import { categoryLabel, getAccountsWithBalances, getBudgets, getCategories, getProfile, getTransactionsInRange, hasAnyTransaction } from "@/lib/data";
+import { categoryLabel, getAccountsWithBalances, getBudgets, getCategories, getIncomes, getProfile, getTransactionsInRange, hasAnyTransaction } from "@/lib/data";
 import {
   addDays, defaultGranularity, previousRange, resolveRange, toDateKey, type Granularity, type RangePreset,
 } from "@/lib/dates";
 import { formatDate, formatMoney, formatNumber, formatPercent, formatTime } from "@/lib/format";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { getDict } from "@/lib/i18n/server";
+import { makePlan, monthlyTotal, spendingBasis } from "@/lib/plan";
 import { CategoryDonut, HourChart, SpendingOverTime, WeekdayChart, type DonutSlice } from "./charts";
 
 export async function generateMetadata() {
@@ -44,15 +45,38 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const from = new Date(Math.min(prev.from.getTime(), historyFrom.getTime(), month.from.getTime()));
   const to = new Date(Math.max(range.to.getTime(), month.to.getTime()));
 
-  const [rows, categories, profile, budgets, accounts] = await Promise.all([
+  const [rows, categories, profile, budgets, accounts, incomes] = await Promise.all([
     getTransactionsInRange({ from, to }),
     getCategories(),
     getProfile(),
     getBudgets(),
     getAccountsWithBalances(),
+    getIncomes(),
   ]);
   const activeAccounts = accounts.filter((a) => !a.archived);
   const totalBalance = activeAccounts.reduce((s, a) => s + a.balance, 0);
+
+  const plan = incomes.length
+    ? makePlan(monthlyTotal(incomes), monthlyTotal(profile.savings_goal ? [profile.savings_goal] : []), spendingBasis(rows, now))
+    : null;
+  const planCard = (
+    <Link href="/plan" className="card flex items-center gap-3 p-4 hover:bg-subtle/60">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+        <HandCoins className="size-5" aria-hidden />
+      </span>
+      {plan ? (
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted">{plan.left < 0 ? t.plan.overThisMonth : t.plan.leftThisMonth}</p>
+          <p className={`text-xl font-bold tabular ${plan.left < 0 ? "text-danger" : ""}`}>{formatMoney(Math.abs(plan.left), locale)}</p>
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{t.plan.emptyTitle}</p>
+          <p className="text-xs text-muted">{t.plan.emptyBody}</p>
+        </div>
+      )}
+    </Link>
+  );
 
   // First-run: nothing at all yet → onboarding instead of empty charts.
   if (rows.length === 0) {
@@ -69,6 +93,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               {t.dashboard.emptyManual}
             </Link>
           </EmptyState>
+          {planCard}
         </div>
       );
     }
@@ -146,6 +171,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </div>
         </Link>
       )}
+
+      {planCard}
 
       {/* Filters: one row of time presets, then the bucket toggle. */}
       <div className="space-y-2">

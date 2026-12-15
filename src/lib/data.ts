@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "@/lib/auth";
-import { accountsCol, budgetsCol, categoriesCol, rulesCol, toAccount, toBudget, toCategory, toProfile, toRule, toTransaction, transactionsCol, userDoc } from "@/lib/firebase/schema";
+import { accountsCol, budgetsCol, categoriesCol, incomesCol, rulesCol, toAccount, toBudget, toCategory, toIncome, toProfile, toRule, toTransaction, transactionsCol, userDoc } from "@/lib/firebase/schema";
 import type { Dict } from "@/lib/i18n/dictionaries";
-import type { AccountRow, BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
+import type { AccountRow, BudgetRow, CategoryRow, IncomeRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
 import type { DateRange } from "@/lib/dates";
 import { accountBalance, isInternalTransfer, type AccountBalance } from "@/lib/accounts";
 
@@ -24,6 +24,11 @@ export const getCategories = cache(async (): Promise<CategoryRow[]> => {
 export const getBudgets = cache(async (): Promise<BudgetRow[]> => {
   const { uid } = await requireUser();
   return (await budgetsCol(uid).get()).docs.map(toBudget);
+});
+
+export const getIncomes = cache(async (): Promise<IncomeRow[]> => {
+  const { uid } = await requireUser();
+  return (await incomesCol(uid).orderBy("createdAt").get()).docs.map(toIncome);
 });
 
 export const getRules = cache(async (): Promise<MerchantRuleRow[]> => {

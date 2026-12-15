@@ -3,6 +3,8 @@
  * converted to these plain objects (ISO strings) in src/lib/firebase/schema.ts
  * so they can be passed to Client Components.
  */
+import type { Granularity } from "@/lib/dates";
+
 export type TxnType = "expense" | "income";
 export type TxnKind = "purchase" | "transfer" | "withdrawal" | "refund" | "deposit" | "other";
 export type PaymentMethod = "card" | "mada" | "apple_pay" | "cash" | "bank_transfer" | "wallet" | "other";
@@ -14,6 +16,16 @@ export interface ProfileRow {
   theme: "system" | "light" | "dark";
   store_raw_sms: boolean;
   budget_alert_pct: number;
+  /** How much the user wants to save regularly (null = no goal). */
+  savings_goal: { amount: number; frequency: Granularity } | null;
+}
+
+/** Money the user receives regularly, e.g. a monthly salary. */
+export interface IncomeRow {
+  id: string;
+  name: string;
+  amount: number;
+  frequency: Granularity;
 }
 
 export interface CategoryRow {

@@ -2,7 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { db } from "./admin";
-import type { AccountRow, BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
+import type { Granularity } from "@/lib/dates";
+import type { AccountRow, BudgetRow, CategoryRow, IncomeRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
 
 /**
  * Firestore data model — everything a user owns lives under their uid:
@@ -13,6 +14,7 @@ import type { AccountRow, BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, T
  *   users/{uid}/merchantRules/{sha1}     remembered merchant → category
  *   users/{uid}/budgets/{categoryId}     monthly limit per category
  *   users/{uid}/accounts/{id}            bank accounts, cards and wallets
+ *   users/{uid}/incomes/{id}             regular income (amount + how often)
  *   rateLimits/{key}                     server-only fixed windows
  *
  * Isolation: every query starts from users/{uid} where uid comes from the
@@ -24,6 +26,7 @@ export const categoriesCol = (uid: string) => userDoc(uid).collection("categorie
 export const transactionsCol = (uid: string) => userDoc(uid).collection("transactions");
 export const rulesCol = (uid: string) => userDoc(uid).collection("merchantRules");
 export const budgetsCol = (uid: string) => userDoc(uid).collection("budgets");
+export const incomesCol = (uid: string) => userDoc(uid).collection("incomes");
 export const accountsCol = (uid: string) => userDoc(uid).collection("accounts");
 
 /** Firestore ids we generate or accept from clients. */
@@ -35,6 +38,8 @@ const iso = (v: unknown): string =>
   v instanceof Timestamp ? v.toDate().toISOString() : typeof v === "string" ? v : new Date(0).toISOString();
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
+const frequency = (v: unknown): Granularity => (v === "day" || v === "week" || v === "year" ? v : "month");
+
 export function toProfile(snap: DocumentSnapshot): ProfileRow {
   const d = snap.data() ?? {};
   return {
@@ -44,6 +49,9 @@ export function toProfile(snap: DocumentSnapshot): ProfileRow {
     theme: d.theme === "light" || d.theme === "dark" ? d.theme : "system",
     store_raw_sms: d.storeRawSms === true,
     budget_alert_pct: typeof d.budgetAlertPct === "number" ? d.budgetAlertPct : 80,
+    savings_goal: d.savingsGoal
+      ? { amount: Number(d.savingsGoal.amount ?? 0), frequency: frequency(d.savingsGoal.frequency) }
+      : null,
   };
 }
 
@@ -108,6 +116,11 @@ export function toRule(snap: DocumentSnapshot): MerchantRuleRow {
 
 export function toBudget(snap: DocumentSnapshot): BudgetRow {
   return { category_id: snap.id, monthly_limit: Number(snap.data()?.monthlyLimit ?? 0) };
+}
+
+export function toIncome(snap: DocumentSnapshot): IncomeRow {
+  const d = snap.data() ?? {};
+  return { id: snap.id, name: str(d.name) ?? "—", amount: Number(d.amount ?? 0), frequency: frequency(d.frequency) };
 }
 
 /** Fields written for a transaction (camelCase, Timestamp dates). */

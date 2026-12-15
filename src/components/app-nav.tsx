@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Landmark, LayoutDashboard, List, LogOut, Plus, Settings, Tags } from "lucide-react";
+import { HandCoins, Landmark, LayoutDashboard, List, LogOut, Plus, Settings, Tags } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -13,6 +13,8 @@ function useItems() {
     { href: "/transactions", label: t.nav.transactions, Icon: List },
     { href: "/add", label: t.nav.add, Icon: Plus, primary: true },
     { href: "/accounts", label: t.nav.accounts, Icon: Landmark },
+    // Seven tabs don't fit on a phone: there it opens from the dashboard card.
+    { href: "/plan", label: t.nav.plan, Icon: HandCoins, desktopOnly: true },
     { href: "/categories", label: t.nav.categories, Icon: Tags },
     { href: "/settings", label: t.nav.settings, Icon: Settings },
   ];
@@ -56,7 +58,7 @@ export function SideNav() {
 /** Mobile bottom tab bar with a raised "add" button. */
 export function BottomNav() {
   const path = usePathname();
-  const items = useItems();
+  const items = useItems().filter((i) => !i.desktopOnly);
   const { t } = useI18n();
   return (
     <nav

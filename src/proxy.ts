@@ -10,7 +10,7 @@ import { AUTH_EMULATOR_HOST, FIREBASE_CONFIG } from "@/lib/env";
  */
 
 const SESSION_COOKIE = "__session"; // keep in sync with src/lib/auth.ts
-const APP_PREFIXES = ["/dashboard", "/transactions", "/add", "/accounts", "/categories", "/settings", "/reports"];
+const APP_PREFIXES = ["/dashboard", "/transactions", "/add", "/accounts", "/plan", "/categories", "/settings", "/reports"];
 
 function buildCsp(nonce: string): string {
   const isDev = process.env.NODE_ENV === "development";
