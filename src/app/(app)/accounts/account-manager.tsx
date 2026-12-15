@@ -13,13 +13,14 @@ import {
   updateAccount,
 } from "@/app/actions/accounts";
 import type { ActionResult } from "@/app/actions/transactions";
+import { BankSelect } from "@/components/bank-select";
 import { Alert, EmptyState, Modal, SubmitButton } from "@/components/ui";
 import type { AccountWithBalance } from "@/lib/data";
 import { toLocalInputValue } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/client";
-import { BANKS } from "@/lib/sms/banks";
+import { bankLabel } from "@/lib/sms/banks";
 import { ACCOUNT_TYPES } from "@/lib/validation";
 
 export interface TransferItem {
@@ -154,7 +155,7 @@ export function AccountManager({
 
 function AccountCard({ account: a, onEdit }: { account: AccountWithBalance; onEdit: () => void }) {
   const { t, locale } = useI18n();
-  const bank = a.bank ? BANKS.find((b) => b.id === a.bank)?.name[locale] : null;
+  const bank = bankLabel(a.bank, locale);
   return (
     <li className={`card flex flex-col gap-3 p-4 ${a.archived ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-3">
@@ -188,7 +189,7 @@ function AccountCard({ account: a, onEdit }: { account: AccountWithBalance; onEd
 }
 
 function AccountForm({ account, onDone }: { account?: AccountWithBalance; onDone: () => void }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [state, action] = useActionState<ActionResult, FormData>(account ? updateAccount : createAccount, {});
   const [color, setColor] = useState(account?.color ?? SWATCHES[0]);
   useEffect(() => {
@@ -219,14 +220,7 @@ function AccountForm({ account, onDone }: { account?: AccountWithBalance; onDone
           <label htmlFor="acc-bank" className="label">
             {t.accounts.bank}
           </label>
-          <select id="acc-bank" name="bank" defaultValue={account?.bank ?? ""} className="input">
-            <option value="">—</option>
-            {BANKS.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name[locale]}
-              </option>
-            ))}
-          </select>
+          <BankSelect id="acc-bank" initial={account?.bank} />
         </div>
         <div>
           <label htmlFor="acc-type" className="label">

@@ -25,6 +25,13 @@ export const BANKS: BankPattern[] = [
     detect: (t) => /\burpay\b|يور\s?باي/i.test(t),
   },
   {
+    id: "barq",
+    name: { en: "barq", ar: "برق" },
+    // Only at the start: other banks' messages name barq as the merchant when
+    // the user tops up the wallet, and "برق" is also an ordinary word.
+    detect: (t) => new RegExp(`^\\s*(?:barq\\b|برق${AR_END})`, "i").test(t),
+  },
+  {
     id: "alrajhi",
     name: { en: "Al Rajhi Bank", ar: "مصرف الراجحي" },
     // Al Rajhi writes the card as "4567;mada" / "بطاقة:4567;مدى".
@@ -75,6 +82,17 @@ export const BANKS: BankPattern[] = [
 
 export function findBank(id: string | null | undefined): BankPattern | undefined {
   return id ? BANKS.find((b) => b.id === id) : undefined;
+}
+
+/** Display name: the known bank's name, or the name the user typed. */
+export function bankLabel(bank: string | null, locale: "en" | "ar"): string | null {
+  return findBank(bank)?.name[locale] ?? bank;
+}
+
+/** Typed names of known banks become their id, so SMS matching and filters still work. */
+export function resolveBank(value: string | null): string | null {
+  const key = value?.toLowerCase();
+  return BANKS.find((b) => [b.id, b.name.en, b.name.ar].some((n) => n.toLowerCase() === key))?.id ?? value;
 }
 
 export function detectBank(text: string, banks: BankPattern[] = BANKS): BankPattern | undefined {

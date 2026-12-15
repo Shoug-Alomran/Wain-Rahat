@@ -3,7 +3,7 @@
  * its input with one of these schemas before touching the database.
  */
 import { z } from "zod";
-import { BANKS } from "@/lib/sms/banks";
+import { BANKS, resolveBank } from "@/lib/sms/banks";
 
 /** Removes control characters (keeps \n and \t) and trims. */
 const clean = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
@@ -20,6 +20,10 @@ export const TXN_TYPES = ["expense", "income"] as const;
 export const TXN_KINDS = ["purchase", "transfer", "withdrawal", "refund", "deposit", "other"] as const;
 export const PAYMENT_METHODS = ["card", "mada", "apple_pay", "cash", "bank_transfer", "wallet", "other"] as const;
 export const BANK_IDS = BANKS.map((b) => b.id) as [string, ...string[]];
+
+export const BANK_NAME_MAX = 60;
+/** A known bank id, or any bank / wallet name the user typed. */
+const bankOrName = optionalText(BANK_NAME_MAX).transform(resolveBank);
 
 export const CATEGORY_ICONS = [
   "tag", "utensils", "shopping-basket", "fuel", "shopping-bag", "receipt", "repeat", "clapperboard",
@@ -119,7 +123,7 @@ export const transactionInput = z.object({
   /** Riyadh local time from <input type="datetime-local">, e.g. 2024-12-10T21:35 */
   occurredAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "date"),
   paymentMethod: z.enum(PAYMENT_METHODS).nullish().or(z.literal("")).transform((v) => v || null),
-  bank: z.enum(BANK_IDS).nullish().or(z.literal("")).transform((v) => v || null),
+  bank: bankOrName,
   cardLast4: last4.or(z.literal("").transform(() => null)),
   note: optionalText(500),
   accountId: nullableUuid,
@@ -138,7 +142,7 @@ export const transactionQuery = z.object({
   category: z.union([docId, z.literal("none")]).optional().catch(undefined),
   type: z.enum(TXN_TYPES).optional().catch(undefined),
   kind: z.enum(TXN_KINDS).optional().catch(undefined),
-  bank: z.enum(BANK_IDS).optional().catch(undefined),
+  bank: z.string().max(BANK_NAME_MAX).optional().catch(undefined),
   account: z.union([docId, z.literal("none")]).optional().catch(undefined),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
@@ -169,7 +173,7 @@ const last4List = z
 
 export const accountInput = z.object({
   name: text(60).pipe(z.string().min(1)),
-  bank: z.enum(BANK_IDS).nullish().or(z.literal("")).transform((v) => v || null),
+  bank: bankOrName,
   type: z.enum(ACCOUNT_TYPES).catch("current"),
   last4: last4List,
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),

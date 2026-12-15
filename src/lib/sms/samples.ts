@@ -115,6 +115,11 @@ export const SMS_SAMPLES: SmsSample[] = [
     expect: { ok: true, amount: 300, kind: "deposit", merchant: "خالد العتيبي", cardLast4: null, bank: "urpay", riyadhTime: "2024-12-10 16:30" },
   },
   {
+    name: "barq — Arabic incoming",
+    text: "برق: تم استلام 300 ريال من خالد العتيبي في 10/12/2024 04:30 م",
+    expect: { ok: true, amount: 300, kind: "deposit", merchant: "خالد العتيبي", cardLast4: null, bank: "barq", riyadhTime: "2024-12-10 16:30", paymentMethod: "wallet" },
+  },
+  {
     name: "ANB — English spent",
     text: "ANB: SAR 42.00 spent at MCDONALDS on card ending 1188 on 09-12-2024 13:05",
     expect: { ok: true, amount: 42, kind: "purchase", merchant: "MCDONALDS", cardLast4: "1188", bank: "anb", riyadhTime: "2024-12-09 13:05" },

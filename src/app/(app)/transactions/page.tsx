@@ -6,7 +6,7 @@ import { getAccounts, getCategories, getRecentTransactions, toAccountOptions, to
 import { formatNumber } from "@/lib/format";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { getDict } from "@/lib/i18n/server";
-import { BANKS } from "@/lib/sms/banks";
+import { BANKS, findBank } from "@/lib/sms/banks";
 import { filterTransactions, paginate, PAGE_SIZE } from "@/lib/transaction-filter";
 import type { TransactionRow } from "@/lib/types";
 import { TXN_KINDS, transactionQuery } from "@/lib/validation";
@@ -29,6 +29,8 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
   const [cats, all, accs] = await Promise.all([getCategories(), getRecentTransactions(uid), getAccounts()]);
   const categories = toCategoryOptions(cats, t);
   const accounts = toAccountOptions(accs);
+  // Bank names the user typed themselves, so they can be filtered too.
+  const customBanks = [...new Set(all.map((r) => r.bank))].filter((b): b is string => Boolean(b) && !findBank(b)).sort();
   const filtered = filterTransactions(all, query);
   const { rows, total, pages } = paginate<ListRow>(filtered, query.page, PAGE_SIZE);
 
@@ -128,6 +130,11 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
               {BANKS.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name[locale]}
+                </option>
+              ))}
+              {customBanks.map((b) => (
+                <option key={b} value={b}>
+                  {b}
                 </option>
               ))}
             </select>

@@ -174,7 +174,7 @@ function findCardLast4(text: string): string | null {
 
 function findPaymentMethod(text: string, kind: TxnKind, bank: string | null): PaymentMethod | null {
   if (/apple\s?pay|ابل\s?باي|أبل\s?باي/i.test(text)) return "apple_pay";
-  if (bank === "stcpay" || bank === "urpay") return "wallet";
+  if (bank === "stcpay" || bank === "urpay" || bank === "barq") return "wallet";
   if (kind === "withdrawal") return "cash";
   if (/\bmada\b|مدى/i.test(text)) return "mada";
   if (kind === "transfer" || kind === "deposit") return "bank_transfer";

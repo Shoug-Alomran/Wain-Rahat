@@ -13,7 +13,7 @@ import { toDateKey } from "@/lib/dates";
 import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import type { Dict } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/client";
-import { BANKS } from "@/lib/sms/banks";
+import { bankLabel } from "@/lib/sms/banks";
 import type { ListRow } from "./page";
 
 /** Transactions grouped by Riyadh day; tapping a row opens the editor. */
@@ -92,7 +92,7 @@ export function TransactionList({
                           {!r.date_only && ` · ${formatTime(r.occurred_at, locale)}`}
                           {r.account_id && accById.has(r.account_id)
                             ? ` · ${accById.get(r.account_id)!.name}`
-                            : r.bank && ` · ${BANKS.find((b) => b.id === r.bank)?.name[locale] ?? r.bank}`}
+                            : r.bank && ` · ${bankLabel(r.bank, locale)}`}
                           {r.source === "sms" && <MessageSquareText className="size-3" aria-label={t.txn.sourceSms} />}
                           {r.source === "statement" && <FileSpreadsheet className="size-3" aria-hidden />}
                         </p>

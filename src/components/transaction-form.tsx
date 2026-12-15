@@ -2,12 +2,12 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { createTransaction, updateTransaction, type ActionResult } from "@/app/actions/transactions";
+import { BankSelect } from "@/components/bank-select";
 import { Alert, SubmitButton } from "@/components/ui";
 import type { AccountOption, CategoryOption } from "@/lib/data";
 import { toLocalInputValue } from "@/lib/dates";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/client";
-import { BANKS } from "@/lib/sms/banks";
 import { PAYMENT_METHODS, TXN_KINDS } from "@/lib/validation";
 
 export interface EditableTransaction {
@@ -53,7 +53,7 @@ function TransactionFormInner({
   initial?: EditableTransaction;
   onDone?: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const editing = Boolean(initial);
   const [state, action] = useActionState<ActionResult, FormData>(editing ? updateTransaction : createTransaction, {});
   const [type, setType] = useState<"expense" | "income">(initial?.type ?? "expense");
@@ -202,14 +202,7 @@ function TransactionFormInner({
             <label htmlFor="bank" className="label">
               {t.add.bank}
             </label>
-            <select id="bank" name="bank" defaultValue={initial?.bank ?? ""} className="input">
-              <option value="">—</option>
-              {BANKS.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name[locale]}
-                </option>
-              ))}
-            </select>
+            <BankSelect id="bank" initial={initial?.bank} />
           </div>
           <div>
             <label htmlFor="cardLast4" className="label">
