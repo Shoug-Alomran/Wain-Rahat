@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { createTransaction, updateTransaction, type ActionResult } from "@/app/actions/transactions";
 import { Alert, SubmitButton } from "@/components/ui";
-import type { CategoryOption } from "@/lib/data";
+import type { AccountOption, CategoryOption } from "@/lib/data";
 import { toLocalInputValue } from "@/lib/dates";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { useI18n } from "@/lib/i18n/client";
@@ -22,6 +22,7 @@ export interface EditableTransaction {
   bank: string | null;
   card_last4: string | null;
   note: string | null;
+  account_id: string | null;
 }
 
 /**
@@ -30,6 +31,7 @@ export interface EditableTransaction {
  */
 export function TransactionForm(props: {
   categories: CategoryOption[];
+  accounts?: AccountOption[];
   initial?: EditableTransaction;
   onDone?: () => void;
 }) {
@@ -40,12 +42,14 @@ export function TransactionForm(props: {
 
 function TransactionFormInner({
   categories,
+  accounts = [],
   initial,
   onDone,
   onAnother,
 }: {
   onAnother: () => void;
   categories: CategoryOption[];
+  accounts?: AccountOption[];
   initial?: EditableTransaction;
   onDone?: () => void;
 }) {
@@ -111,6 +115,8 @@ function TransactionFormInner({
           dir="ltr"
         />
       </div>
+
+      {accounts.length > 0 && <AccountSelect accounts={accounts} initial={initial} />}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -241,5 +247,28 @@ function TransactionFormInner({
         {editing ? t.common.save : t.add.addTransaction}
       </SubmitButton>
     </form>
+  );
+}
+
+/** Which of the user's accounts the money left or entered. */
+function AccountSelect({ accounts, initial }: { accounts: AccountOption[]; initial?: EditableTransaction }) {
+  const { t } = useI18n();
+  const active = accounts.filter((a) => !a.archived || a.id === initial?.account_id);
+  // New entries default to the only account when there is just one.
+  const fallback = !initial && active.length === 1 ? active[0].id : "";
+  return (
+    <div>
+      <label htmlFor="accountId" className="label">
+        {t.accounts.account}
+      </label>
+      <select id="accountId" name="accountId" defaultValue={initial?.account_id ?? fallback} className="input">
+        <option value="">{t.accounts.noAccount}</option>
+        {active.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

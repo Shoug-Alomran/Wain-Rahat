@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download, MessageSquareText, Search, SlidersHorizontal } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getCategories, getRecentTransactions, toCategoryOptions } from "@/lib/data";
+import { getAccounts, getCategories, getRecentTransactions, toAccountOptions, toCategoryOptions } from "@/lib/data";
 import { formatNumber } from "@/lib/format";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { getDict } from "@/lib/i18n/server";
@@ -26,13 +26,14 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
   const flat = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const query = transactionQuery.parse(flat);
 
-  const [cats, all] = await Promise.all([getCategories(), getRecentTransactions(uid)]);
+  const [cats, all, accs] = await Promise.all([getCategories(), getRecentTransactions(uid), getAccounts()]);
   const categories = toCategoryOptions(cats, t);
+  const accounts = toAccountOptions(accs);
   const filtered = filterTransactions(all, query);
   const { rows, total, pages } = paginate<ListRow>(filtered, query.page, PAGE_SIZE);
 
   const hasFilters = Boolean(
-    query.q || query.category || query.type || query.kind || query.bank || query.from || query.to || query.min || query.max,
+    query.q || query.category || query.type || query.kind || query.bank || query.account || query.from || query.to || query.min || query.max,
   );
 
   // Preserve the current filters in pagination / export links.
@@ -130,6 +131,17 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
                 </option>
               ))}
             </select>
+            {accounts.length > 0 && (
+              <select name="account" defaultValue={query.account ?? ""} aria-label={t.accounts.account} className="input">
+                <option value="">{t.accounts.account}: {t.common.all}</option>
+                <option value="none">{t.accounts.noAccount}</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <label className="text-xs text-muted">
               {t.common.from}
               <input name="from" type="date" defaultValue={query.from} className="input mt-1" dir="ltr" />
@@ -164,7 +176,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
       {rows.length === 0 ? (
         <p className="card p-8 text-center text-sm text-muted">{t.txn.empty}</p>
       ) : (
-        <TransactionList rows={rows} categories={categories} />
+        <TransactionList rows={rows} categories={categories} accounts={accounts} />
       )}
 
       {pages > 1 && (

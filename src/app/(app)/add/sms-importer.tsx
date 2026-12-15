@@ -9,7 +9,7 @@ import type { ParseResponse, PreviewRow } from "@/app/api/sms/parse/route";
 import { CategoryIcon } from "@/components/category-icon";
 import { TransactionForm } from "@/components/transaction-form";
 import { Alert, Modal } from "@/components/ui";
-import type { CategoryOption } from "@/lib/data";
+import type { AccountOption, CategoryOption } from "@/lib/data";
 import { fromLocalInputValue, toLocalInputValue } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
 import { fmt, type Dict } from "@/lib/i18n/dictionaries";
@@ -24,7 +24,7 @@ interface EditableRow extends PreviewRow {
   suggestedCategoryId: string | null;
 }
 
-export function SmsImporter({ categories }: { categories: CategoryOption[] }) {
+export function SmsImporter({ categories, accounts }: { categories: CategoryOption[]; accounts: AccountOption[] }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const [text, setText] = useState("");
@@ -91,6 +91,7 @@ export function SmsImporter({ categories }: { categories: CategoryOption[] }) {
           cardLast4: r.cardLast4,
           paymentMethod: r.paymentMethod,
           raw: r.raw,
+          accountId: r.accountId,
           rememberCategory: Boolean(r.merchant && r.categoryId && r.categoryId !== r.suggestedCategoryId),
         })),
       });
@@ -191,7 +192,7 @@ export function SmsImporter({ categories }: { categories: CategoryOption[] }) {
 
           <ul className="space-y-3">
             {rows.map((r) => (
-              <PreviewCard key={r.key} row={r} categories={categories} onChange={(p) => update(r.key, p)} />
+              <PreviewCard key={r.key} row={r} categories={categories} accounts={accounts} onChange={(p) => update(r.key, p)} />
             ))}
           </ul>
 
@@ -244,7 +245,7 @@ export function SmsImporter({ categories }: { categories: CategoryOption[] }) {
       )}
 
       <Modal open={manualOpen} onClose={() => setManualOpen(false)} title={t.add.manualTitle}>
-        <TransactionForm categories={categories} />
+        <TransactionForm categories={categories} accounts={accounts} />
       </Modal>
     </div>
   );
@@ -253,10 +254,12 @@ export function SmsImporter({ categories }: { categories: CategoryOption[] }) {
 function PreviewCard({
   row,
   categories,
+  accounts,
   onChange,
 }: {
   row: EditableRow;
   categories: CategoryOption[];
+  accounts: AccountOption[];
   onChange: (patch: Partial<EditableRow>) => void;
 }) {
   const { t, locale } = useI18n();
@@ -391,6 +394,29 @@ function PreviewCard({
           />
         </div>
       </div>
+
+      {accounts.length > 0 && (
+        <div className="mt-2">
+          <label htmlFor={`${id}-account`} className="mb-1 block text-xs text-muted">
+            {t.accounts.account}
+          </label>
+          <select
+            id={`${id}-account`}
+            value={row.accountId ?? ""}
+            onChange={(e) => onChange({ accountId: e.target.value || null })}
+            className="input py-2 sm:w-1/2"
+          >
+            <option value="">{t.accounts.noAccount}</option>
+            {accounts
+              .filter((a) => !a.archived)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
 
       {row.categoryId !== row.suggestedCategoryId && row.merchant && row.categoryId && (
         <p className="mt-2 text-xs text-primary">{fmt(t.txn.rememberRule, { merchant: row.merchant })}</p>

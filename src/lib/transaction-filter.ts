@@ -25,6 +25,7 @@ export function filterTransactions(rows: TransactionRow[], q: TransactionQuery):
     if (q.type && r.type !== q.type) return false;
     if (q.kind && r.kind !== q.kind) return false;
     if (q.bank && r.bank !== q.bank) return false;
+    if (q.account === "none" ? r.account_id !== null : q.account && r.account_id !== q.account) return false;
     const ts = new Date(r.occurred_at).getTime();
     if (from !== undefined && ts < from) return false;
     if (to !== undefined && ts >= to) return false;

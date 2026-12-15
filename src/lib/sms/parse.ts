@@ -54,6 +54,12 @@ const KIND_RULES: Array<[TxnKind, RegExp]> = [
   ["purchase", /\b(?:purchase[ds]?|POS|payment|paid|pay|spent|online|e-?commerce|debit(?:ed)?|used for|charged)\b|شراء|مشتريات|دفع|سداد|نقاط البيع|خصم|مدفوعات|تم استخدام/i],
 ];
 
+/** The transaction kind suggested by keywords in a text (SMS or statement description). */
+export function detectKind(text: string): TxnKind | null {
+  for (const [kind, re] of KIND_RULES) if (re.test(text)) return kind;
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Amounts & currencies
 // ---------------------------------------------------------------------------

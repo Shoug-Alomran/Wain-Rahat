@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { MessageSquareText, PenLine } from "lucide-react";
+import { FileSpreadsheet, MessageSquareText, PenLine } from "lucide-react";
 import { TransactionForm } from "@/components/transaction-form";
-import { getCategories, toCategoryOptions } from "@/lib/data";
+import { getAccounts, getCategories, toAccountOptions, toCategoryOptions } from "@/lib/data";
 import { getDict } from "@/lib/i18n/server";
 import { SmsImporter } from "./sms-importer";
+import { StatementImporter } from "./statement-importer";
 
 export async function generateMetadata() {
   const { t } = await getDict();
@@ -12,8 +13,11 @@ export async function generateMetadata() {
 
 export default async function AddPage({ searchParams }: PageProps<"/add">) {
   const { t } = await getDict();
-  const tab = (await searchParams).tab === "manual" ? "manual" : "sms";
-  const categories = toCategoryOptions(await getCategories(), t);
+  const requested = (await searchParams).tab;
+  const tab = requested === "manual" || requested === "statement" ? requested : "sms";
+  const [cats, accs] = await Promise.all([getCategories(), getAccounts()]);
+  const categories = toCategoryOptions(cats, t);
+  const accounts = toAccountOptions(accs);
 
   const tabClass = (active: boolean) =>
     `flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
@@ -28,6 +32,10 @@ export default async function AddPage({ searchParams }: PageProps<"/add">) {
           <MessageSquareText className="size-4" aria-hidden />
           {t.add.tabSms}
         </Link>
+        <Link href="/add?tab=statement" className={tabClass(tab === "statement")} aria-current={tab === "statement" ? "page" : undefined}>
+          <FileSpreadsheet className="size-4" aria-hidden />
+          {t.add.tabStatement}
+        </Link>
         <Link href="/add?tab=manual" className={tabClass(tab === "manual")} aria-current={tab === "manual" ? "page" : undefined}>
           <PenLine className="size-4" aria-hidden />
           {t.add.tabManual}
@@ -35,10 +43,12 @@ export default async function AddPage({ searchParams }: PageProps<"/add">) {
       </nav>
 
       {tab === "sms" ? (
-        <SmsImporter categories={categories} />
+        <SmsImporter categories={categories} accounts={accounts} />
+      ) : tab === "statement" ? (
+        <StatementImporter categories={categories} accounts={accounts} />
       ) : (
         <div className="card p-4 sm:p-6">
-          <TransactionForm categories={categories} />
+          <TransactionForm categories={categories} accounts={accounts} />
         </div>
       )}
     </div>

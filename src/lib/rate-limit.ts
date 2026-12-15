@@ -18,6 +18,7 @@ export const LIMITS = {
   smsParse: { max: 20, windowSec: 60 }, // per user
   smsSave: { max: 20, windowSec: 60 },
   export: { max: 10, windowSec: 60 },
+  statement: { max: 30, windowSec: 60 }, // statement preview + save calls (chunked)
   passwordReset: { max: 3, windowSec: 900 },
 } as const;
 export type LimitName = keyof typeof LIMITS;

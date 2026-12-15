@@ -10,7 +10,7 @@ import { AUTH_EMULATOR_HOST, FIREBASE_CONFIG } from "@/lib/env";
  */
 
 const SESSION_COOKIE = "__session"; // keep in sync with src/lib/auth.ts
-const APP_PREFIXES = ["/dashboard", "/transactions", "/add", "/categories", "/settings", "/reports"];
+const APP_PREFIXES = ["/dashboard", "/transactions", "/add", "/accounts", "/categories", "/settings", "/reports"];
 
 function buildCsp(nonce: string): string {
   const isDev = process.env.NODE_ENV === "development";
@@ -28,6 +28,8 @@ function buildCsp(nonce: string): string {
     `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com ${emulator}${isDev ? " ws:" : ""}`,
     // Google sign-in popup / Firebase auth helper iframe.
     `frame-src ${authDomain} https://accounts.google.com https://apis.google.com`,
+    // pdf.js parses statement PDFs in a same-origin Web Worker.
+    `worker-src 'self' blob:`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,

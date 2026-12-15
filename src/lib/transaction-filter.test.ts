@@ -18,11 +18,14 @@ const row = (p: Partial<TransactionRow>): TransactionRow => ({
   source: "manual",
   raw_sms: null,
   note: null,
+  account_id: null,
+  transfer_id: null,
+  date_only: false,
   ...p,
 });
 
 const rows = [
-  row({ id: "a", merchant: "JAHEZ", amount: 45, category_id: "food", occurred_at: "2024-12-10T18:00:00.000Z", bank: "alrajhi" }),
+  row({ id: "a", merchant: "JAHEZ", amount: 45, category_id: "food", occurred_at: "2024-12-10T18:00:00.000Z", bank: "alrajhi", account_id: "acc1" }),
   row({ id: "b", merchant: "ALDREES 4512", amount: 120, category_id: "transport", occurred_at: "2024-12-09T05:00:00.000Z" }),
   row({ id: "c", merchant: null, note: "rent for December", amount: 3500, kind: "transfer", occurred_at: "2024-12-01T07:00:00.000Z" }),
   row({ id: "d", merchant: "Employer", amount: 9000, type: "income", kind: "deposit", category_id: "income", occurred_at: "2024-11-27T06:00:00.000Z" }),
@@ -68,5 +71,10 @@ describe("paginate", () => {
     const items = Array.from({ length: 60 }, (_, i) => i);
     expect(paginate(items, 3, 25)).toMatchObject({ page: 3, pages: 3, total: 60, rows: items.slice(50) });
     expect(paginate(items, 99, 25).page).toBe(3);
+  });
+
+  it("filters by account, or unlinked", () => {
+    expect(filterTransactions(rows, q({ account: "acc1" })).map((r) => r.id)).toEqual(["a"]);
+    expect(filterTransactions(rows, q({ account: "none" })).map((r) => r.id)).toEqual(["b", "c", "d"]);
   });
 });

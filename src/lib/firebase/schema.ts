@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { db } from "./admin";
-import type { BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
+import type { AccountRow, BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
 
 /**
  * Firestore data model — everything a user owns lives under their uid:
@@ -12,6 +12,7 @@ import type { BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, TransactionRo
  *   users/{uid}/transactions/{id}        SMS imports use the dedup hash as id
  *   users/{uid}/merchantRules/{sha1}     remembered merchant → category
  *   users/{uid}/budgets/{categoryId}     monthly limit per category
+ *   users/{uid}/accounts/{id}            bank accounts, cards and wallets
  *   rateLimits/{key}                     server-only fixed windows
  *
  * Isolation: every query starts from users/{uid} where uid comes from the
@@ -23,6 +24,7 @@ export const categoriesCol = (uid: string) => userDoc(uid).collection("categorie
 export const transactionsCol = (uid: string) => userDoc(uid).collection("transactions");
 export const rulesCol = (uid: string) => userDoc(uid).collection("merchantRules");
 export const budgetsCol = (uid: string) => userDoc(uid).collection("budgets");
+export const accountsCol = (uid: string) => userDoc(uid).collection("accounts");
 
 /** Firestore ids we generate or accept from clients. */
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -72,9 +74,30 @@ export function toTransaction(snap: DocumentSnapshot): TransactionRow {
     bank: str(d.bank),
     card_last4: str(d.cardLast4),
     payment_method: str(d.paymentMethod) as TransactionRow["payment_method"],
-    source: d.source === "sms" ? "sms" : "manual",
+    source: d.source === "sms" || d.source === "statement" ? d.source : "manual",
     raw_sms: str(d.rawSms),
     note: str(d.note),
+    account_id: str(d.accountId),
+    transfer_id: str(d.transferId),
+    date_only: d.dateOnly === true,
+  };
+}
+
+const ACCOUNT_TYPES = new Set(["current", "savings", "credit", "wallet", "cash"]);
+
+export function toAccount(snap: DocumentSnapshot): AccountRow {
+  const d = snap.data() ?? {};
+  return {
+    id: snap.id,
+    name: str(d.name) ?? "—",
+    bank: str(d.bank),
+    type: (ACCOUNT_TYPES.has(d.type) ? d.type : "current") as AccountRow["type"],
+    last4: Array.isArray(d.last4) ? d.last4.filter((x: unknown): x is string => typeof x === "string") : [],
+    color: str(d.color) ?? "#64748b",
+    opening_balance: Number(d.openingBalance ?? 0),
+    balance_date: iso(d.balanceDate),
+    archived: d.archived === true,
+    created_at: iso(d.createdAt),
   };
 }
 
@@ -103,6 +126,9 @@ export interface TransactionWrite {
   source: TransactionRow["source"];
   rawSms?: string | null;
   note?: string | null;
+  accountId?: string | null;
+  transferId?: string | null;
+  dateOnly?: boolean;
 }
 
 export function transactionData(t: TransactionWrite) {

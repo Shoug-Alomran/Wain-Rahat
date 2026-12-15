@@ -38,9 +38,32 @@ export interface TransactionRow {
   bank: string | null;
   card_last4: string | null;
   payment_method: PaymentMethod | null;
-  source: "sms" | "manual";
+  source: "sms" | "manual" | "statement";
   raw_sms: string | null;
   note: string | null;
+  /** The user's account this transaction belongs to (null = not linked). */
+  account_id: string | null;
+  /** Shared by both legs of a transfer between the user's own accounts. */
+  transfer_id: string | null;
+  /** Imported from a statement without a time of day (placed at 12:00). */
+  date_only: boolean;
+}
+
+export type AccountType = "current" | "savings" | "credit" | "wallet" | "cash";
+
+export interface AccountRow {
+  id: string;
+  name: string;
+  bank: string | null;
+  type: AccountType;
+  /** Card / account last-4 digits used to match SMS messages to this account. */
+  last4: string[];
+  color: string;
+  /** Balance at `balance_date`; later linked transactions move it. */
+  opening_balance: number;
+  balance_date: string;
+  archived: boolean;
+  created_at: string;
 }
 
 export interface MerchantRuleRow {

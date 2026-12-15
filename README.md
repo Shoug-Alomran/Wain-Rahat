@@ -11,6 +11,7 @@ categorizes and analyzes your spending.
 ## Features
 
 - **Paste SMS**: paste one or hundreds of messages at once. Each one is parsed for amount, currency, merchant, date/time (Asia/Riyadh), type (purchase, transfer, withdrawal, refund, deposit), card last 4 and bank. You review and edit an editable preview before saving. Duplicates are detected and skipped, and messages that can't be parsed (OTP, declined, promotions…) are flagged.
+- **Import a bank statement**: upload a PDF (including password-protected), Excel (`.xlsx`/`.xls`) or CSV statement for one of your accounts. The file is read in your browser; the extracted rows go to the server for the preview and saving, not the file itself. Columns are detected from Arabic or English headers and can be corrected before the preview. Re-importing an overlapping statement skips rows already saved, and rows that look like an SMS you already imported are flagged. You can set the account balance from the statement's closing balance.
 - **Manual entry**, plus edit and delete for any transaction.
 - **Categories**: 12 defaults, auto-categorized by merchant (Jahez → Food, ALDREES → Fuel…). The app **remembers your corrections**. You can create, rename, recolor, re-icon and delete categories.
 - **Dashboard**:
@@ -21,6 +22,7 @@ categorizes and analyzes your spending.
   - Top merchants, biggest transactions and detected recurring payments.
   - Optional monthly budgets per category, with alerts.
 - **Transactions**: search, filter (category, type, kind, bank, dates, amounts), sort and paginate. Export to **CSV**, and get a **monthly summary as PDF** (a print-optimized page saved with the browser's "Save as PDF"; it renders Arabic/RTL correctly).
+- **Accounts**: add bank accounts, cards and wallets with their current balance, and see each balance plus the total. Pasted SMS are matched to an account by bank and card or account last 4. **Transfers between your own accounts** can be recorded directly, are paired automatically when both SMS arrive (same amount, out of one account and into another, within an hour), or can be linked by hand. They move balances but are left out of spending and income.
 - **Bilingual** Arabic (RTL) and English (LTR). Mobile-first, with light, dark and system themes. Times show in 12-hour format and amounts as `1,250.00 SAR` / `١٬٢٥٠٫٠٠ ر.س`.
 
 ## Security
@@ -43,11 +45,14 @@ categorizes and analyzes your spending.
 users/{uid}                         profile: displayName, language, theme, storeRawSms, budgetAlertPct
 users/{uid}/categories/{id}         slug, name (null = translated default), color, icon, isDefault
 users/{uid}/transactions/{id}       amount, currency, type, kind, categoryId, merchant, merchantKey,
-                                    occurredAt, bank, cardLast4, paymentMethod, source, rawSms, note
+                                    occurredAt, bank, cardLast4, paymentMethod, source, rawSms, note,
+                                    accountId, transferId (shared by both legs of an own-account transfer)
+                                    dateOnly (statement rows with no time, stored at 12:00 Riyadh)
                                     (SMS imports use the dedup hash as the id, so a re-pasted
                                     message is refused atomically by create())
 users/{uid}/merchantRules/{sha1}    pattern → categoryId (remembered corrections)
 users/{uid}/budgets/{categoryId}    monthlyLimit
+users/{uid}/accounts/{id}           name, bank, type, last4[], color, openingBalance, balanceDate, archived
 rateLimits/{key}                    hits, windowStart, expiresAt (server only)
 ```
 
@@ -243,6 +248,8 @@ Messages are split on blank lines (or a `---` line).
 - **Firestore reads:** the dashboard loads the selected range (plus history for comparisons and recurring detection), and the transactions page loads up to 20,000 recent transactions, then filters them on the server. That suits personal finance volumes. For much larger datasets, move to cursor pagination with composite indexes.
 
 ## Limitations
+
+- **Statements:** PDF tables are rebuilt from text positions, so unusual layouts may need the columns corrected by hand; Excel or CSV is more reliable. Scanned (image-only) PDFs are not supported.
 
 - **Login rate limiting:** the password is checked by Firebase Auth directly from the browser, so the app can't count failed attempts itself. Firebase throttles brute-force attempts (`auth/too-many-requests`), and the session-cookie exchange is rate-limited per IP. For stronger protection, enable **App Check** (reCAPTCHA Enterprise) and Identity Platform's **blocking functions**.
 - **Session length:** session cookies last a fixed 14 days and don't slide; the user signs in again after that. "Sign out of all devices" revokes them all immediately.

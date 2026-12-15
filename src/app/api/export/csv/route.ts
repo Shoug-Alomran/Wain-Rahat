@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getApiUser } from "@/lib/auth";
-import { categoriesCol, toCategory } from "@/lib/firebase/schema";
+import { accountsCol, categoriesCol, toAccount, toCategory } from "@/lib/firebase/schema";
 import { categoryLabel, getRecentTransactions } from "@/lib/data";
 import { toDateKey, localParts } from "@/lib/dates";
 import { dictionaries } from "@/lib/i18n/dictionaries";
@@ -31,11 +31,16 @@ export async function GET(request: NextRequest) {
   const lang = request.cookies.get("lang")?.value === "en" ? "en" : "ar";
   const t = dictionaries[lang];
 
-  const [all, catSnap] = await Promise.all([getRecentTransactions(uid, MAX_ROWS), categoriesCol(uid).get()]);
+  const [all, catSnap, accSnap] = await Promise.all([
+    getRecentTransactions(uid, MAX_ROWS),
+    categoriesCol(uid).get(),
+    accountsCol(uid).get(),
+  ]);
   const catById = new Map(catSnap.docs.map((d) => [d.id, toCategory(d)]));
+  const accById = new Map(accSnap.docs.map((d) => [d.id, toAccount(d).name]));
   const rows = filterTransactions(all, query);
 
-  const header = ["date", "time", "amount", "currency", "type", "kind", "category", "merchant", "bank", "card_last4", "payment_method", "source", "note"];
+  const header = ["date", "time", "amount", "currency", "type", "kind", "category", "merchant", "bank", "card_last4", "payment_method", "source", "note", "account", "own_transfer"];
   const lines = [header.join(",")];
   for (const r of rows) {
     const when = new Date(r.occurred_at);
@@ -55,6 +60,8 @@ export async function GET(request: NextRequest) {
         r.payment_method,
         r.source,
         r.note,
+        r.account_id ? (accById.get(r.account_id) ?? "") : "",
+        r.transfer_id ? "yes" : "",
       ]
         .map(cell)
         .join(","),

@@ -13,3 +13,22 @@ export function dedupHash(userId: string, amount: number, merchant: string | nul
     .update(`${userId}|${amount.toFixed(2)}|${normalizeMerchant(merchant)}|${minute}`)
     .digest("hex");
 }
+
+/**
+ * Document id for a statement row: same account + instant + amount + type +
+ * description, plus its occurrence number among identical rows in the file
+ * (two identical coffees on one day stay two). Re-importing the same or an
+ * overlapping statement therefore skips rows already saved.
+ */
+export function statementHash(
+  userId: string,
+  accountId: string | null,
+  row: { occurredAt: string; amount: number; type: string; description: string },
+  occurrence: number,
+): string {
+  return createHash("sha256")
+    .update(
+      ["stmt", userId, accountId ?? "-", new Date(row.occurredAt).toISOString(), row.amount.toFixed(2), row.type, normalizeMerchant(row.description), occurrence].join("|"),
+    )
+    .digest("hex");
+}

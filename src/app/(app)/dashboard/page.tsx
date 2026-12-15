@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowDown, ArrowUp, CalendarClock, FileDown, MessageSquareText, Minus, TriangleAlert, Wallet,
+  ArrowDown, ArrowUp, CalendarClock, FileDown, Landmark, MessageSquareText, Minus, TriangleAlert, Wallet,
 } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { EmptyState } from "@/components/ui";
@@ -8,7 +8,7 @@ import {
   biggestExpenses, budgetProgress, detectRecurring, percentChange, spendingByCategory, spendingByHour,
   spendingByWeekday, summarize, timeSeries, topMerchants,
 } from "@/lib/analytics";
-import { categoryLabel, getBudgets, getCategories, getProfile, getTransactionsInRange, hasAnyTransaction } from "@/lib/data";
+import { categoryLabel, getAccountsWithBalances, getBudgets, getCategories, getProfile, getTransactionsInRange, hasAnyTransaction } from "@/lib/data";
 import {
   addDays, defaultGranularity, previousRange, resolveRange, toDateKey, type Granularity, type RangePreset,
 } from "@/lib/dates";
@@ -44,7 +44,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const from = new Date(Math.min(prev.from.getTime(), historyFrom.getTime(), month.from.getTime()));
   const to = new Date(Math.max(range.to.getTime(), month.to.getTime()));
 
-  const [rows, categories, profile, budgets] = await Promise.all([getTransactionsInRange({ from, to }), getCategories(), getProfile(), getBudgets()]);
+  const [rows, categories, profile, budgets, accounts] = await Promise.all([
+    getTransactionsInRange({ from, to }),
+    getCategories(),
+    getProfile(),
+    getBudgets(),
+    getAccountsWithBalances(),
+  ]);
+  const activeAccounts = accounts.filter((a) => !a.archived);
+  const totalBalance = activeAccounts.reduce((s, a) => s + a.balance, 0);
 
   // First-run: nothing at all yet → onboarding instead of empty charts.
   if (rows.length === 0) {
@@ -74,7 +82,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const byCategory = spendingByCategory(rows, range);
   const merchants = topMerchants(rows, range);
   const weekday = spendingByWeekday(rows, range);
-  const hours = spendingByHour(rows, range);
+  // Statement rows without a time of day would all land at 12:00.
+  const hours = spendingByHour(rows.filter((r) => !r.date_only), range);
   const biggest = biggestExpenses(rows, range);
   const recurring = detectRecurring(rows.filter((r) => new Date(r.occurred_at) >= historyFrom)).slice(0, 6);
   const budgetsNow = budgetProgress(rows, budgets, month, profile.budget_alert_pct);
@@ -115,6 +124,28 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           {t.dashboard.monthlyReport}
         </Link>
       </div>
+
+      {activeAccounts.length > 0 && (
+        <Link href="/accounts" className="card flex items-center gap-3 p-4 hover:bg-subtle/60">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+            <Landmark className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted">
+              {t.accounts.total} · {fmt(t.accounts.acrossCount, { count: formatNumber(activeAccounts.length, locale) })}
+            </p>
+            <p className={`text-xl font-bold tabular ${totalBalance < 0 ? "text-danger" : ""}`}>{formatMoney(totalBalance, locale)}</p>
+          </div>
+          <div className="hidden gap-1.5 sm:flex">
+            {activeAccounts.slice(0, 4).map((a) => (
+              <span key={a.id} className="chip bg-subtle text-xs" dir="auto">
+                <span className="size-2 rounded-full" style={{ backgroundColor: a.color }} aria-hidden />
+                {a.name}: <span className="tabular">{formatMoney(a.balance, locale)}</span>
+              </span>
+            ))}
+          </div>
+        </Link>
+      )}
 
       {/* Filters: one row of time presets, then the bucket toggle. */}
       <div className="space-y-2">

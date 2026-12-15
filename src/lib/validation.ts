@@ -65,12 +65,47 @@ export const smsRowInput = z.object({
   cardLast4: last4,
   paymentMethod: z.enum(PAYMENT_METHODS).nullish().transform((v) => v ?? null),
   raw: optionalText(2000),
+  accountId: nullableUuid,
   /** Set when the user changed the suggested category: remember it. */
   rememberCategory: z.boolean().optional().default(false),
 });
 
 export const saveSmsInput = z.object({
   rows: z.array(smsRowInput).min(1).max(300),
+});
+
+// --------------------------------------------------------- statements ------
+
+export const statementRowInput = z.object({
+  occurredAt: z.iso.datetime({ offset: true }),
+  dateOnly: z.boolean().default(true),
+  description: text(300),
+  merchant: optionalText(120),
+  amount,
+  type: z.enum(TXN_TYPES),
+  kind: z.enum(TXN_KINDS),
+  categoryId: nullableUuid,
+  rememberCategory: z.boolean().optional().default(false),
+});
+
+export const statementPreviewInput = z.object({
+  accountId: nullableUuid,
+  rows: z
+    .array(statementRowInput.omit({ categoryId: true, rememberCategory: true }).extend({ occurrence: z.number().int().min(0).max(10_000) }))
+    .min(1)
+    .max(1000),
+});
+
+export const statementSaveInput = z.object({
+  accountId: nullableUuid,
+  rows: z
+    .array(statementRowInput.extend({ occurrence: z.number().int().min(0).max(10_000) }))
+    .min(1)
+    .max(1000),
+  /** Set the account balance to the statement's closing balance (last chunk only). */
+  closingBalance: z
+    .object({ amount: z.coerce.number().min(-999_999_999).max(999_999_999), at: z.iso.datetime({ offset: true }) })
+    .nullish(),
 });
 
 // ------------------------------------------------------- transactions ------
@@ -87,6 +122,7 @@ export const transactionInput = z.object({
   bank: z.enum(BANK_IDS).nullish().or(z.literal("")).transform((v) => v || null),
   cardLast4: last4.or(z.literal("").transform(() => null)),
   note: optionalText(500),
+  accountId: nullableUuid,
   rememberRule: z
     .union([z.literal("on"), z.literal("true"), z.boolean(), z.null(), z.undefined()])
     .transform((v) => v === "on" || v === "true" || v === true),
@@ -103,6 +139,7 @@ export const transactionQuery = z.object({
   type: z.enum(TXN_TYPES).optional().catch(undefined),
   kind: z.enum(TXN_KINDS).optional().catch(undefined),
   bank: z.enum(BANK_IDS).optional().catch(undefined),
+  account: z.union([docId, z.literal("none")]).optional().catch(undefined),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
   min: z.coerce.number().nonnegative().optional().catch(undefined),
@@ -113,6 +150,47 @@ export const transactionQuery = z.object({
 export type TransactionQuery = z.infer<typeof transactionQuery>;
 
 // --------------------------------------------------- categories/budgets ----
+
+// ----------------------------------------------------------- accounts ------
+
+export const ACCOUNT_TYPES = ["current", "savings", "credit", "wallet", "cash"] as const;
+
+/** A signed money amount (balances can be negative, e.g. a credit card). */
+const signedAmount = z.coerce
+  .number({ error: "amount" })
+  .min(-999_999_999, "amount")
+  .max(999_999_999, "amount")
+  .transform((n) => Math.round(n * 100) / 100);
+
+/** "1234, 5678" → ["1234", "5678"] (up to 6 unique 4-digit groups). */
+const last4List = z
+  .union([z.string(), z.null(), z.undefined()])
+  .transform((v) => [...new Set((v ?? "").split(/[^\d]+/).filter((x) => x.length >= 4).map((x) => x.slice(-4)))].slice(0, 6));
+
+export const accountInput = z.object({
+  name: text(60).pipe(z.string().min(1)),
+  bank: z.enum(BANK_IDS).nullish().or(z.literal("")).transform((v) => v || null),
+  type: z.enum(ACCOUNT_TYPES).catch("current"),
+  last4: last4List,
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  balance: signedAmount,
+});
+
+export const accountUpdateInput = accountInput.omit({ balance: true }).extend({ id: docId });
+
+export const accountBalanceInput = z.object({ id: docId, balance: signedAmount });
+
+export const internalTransferInput = z
+  .object({
+    fromId: docId,
+    toId: docId,
+    amount,
+    occurredAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "date"),
+    note: optionalText(200),
+  })
+  .refine((v) => v.fromId !== v.toId, { message: "sameAccount", path: ["toId"] });
+
+export const linkTransferInput = z.object({ id: docId, counterAccountId: docId });
 
 export const categoryInput = z.object({
   name: text(40).pipe(z.string().min(1)),

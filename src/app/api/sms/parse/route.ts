@@ -5,7 +5,7 @@ import { transactionsCol, userDoc } from "@/lib/firebase/schema";
 import { dedupHash } from "@/lib/dedup";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseMany } from "@/lib/sms";
-import { loadCategorizer } from "@/lib/transactions";
+import { loadAccountMatcher, loadCategorizer } from "@/lib/transactions";
 import { parseSmsInput } from "@/lib/validation";
 
 /** Max request body (bytes). The text itself is capped at 50k chars by Zod. */
@@ -26,6 +26,8 @@ export interface PreviewRow {
   paymentMethod: string | null;
   warnings: string[];
   categoryId: string | null;
+  /** Suggested account (bank + card last 4), editable in the preview. */
+  accountId: string | null;
   duplicate: boolean;
 }
 
@@ -64,7 +66,7 @@ export async function POST(request: NextRequest) {
   }
 
   const results = parseMany(parsed.data.text, { defaultBank: parsed.data.defaultBank ?? null });
-  const { categorize } = await loadCategorizer(uid);
+  const [{ categorize }, accounts] = await Promise.all([loadCategorizer(uid), loadAccountMatcher(uid)]);
 
   const rows: PreviewRow[] = [];
   const failed: ParseResponse["failed"] = [];
@@ -90,6 +92,7 @@ export async function POST(request: NextRequest) {
       paymentMethod: r.paymentMethod,
       warnings: r.warnings,
       categoryId: categorize(r.merchant, r.kind),
+      accountId: accounts.match({ bank: r.bank, cardLast4: r.cardLast4 }),
       duplicate: false,
     });
   });

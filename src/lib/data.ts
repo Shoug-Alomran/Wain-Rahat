@@ -1,10 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "@/lib/auth";
-import { budgetsCol, categoriesCol, rulesCol, toBudget, toCategory, toProfile, toRule, toTransaction, transactionsCol, userDoc } from "@/lib/firebase/schema";
+import { accountsCol, budgetsCol, categoriesCol, rulesCol, toAccount, toBudget, toCategory, toProfile, toRule, toTransaction, transactionsCol, userDoc } from "@/lib/firebase/schema";
 import type { Dict } from "@/lib/i18n/dictionaries";
-import type { BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
+import type { AccountRow, BudgetRow, CategoryRow, MerchantRuleRow, ProfileRow, TransactionRow } from "@/lib/types";
 import type { DateRange } from "@/lib/dates";
+import { accountBalance, isInternalTransfer, type AccountBalance } from "@/lib/accounts";
 
 /** Queries shared by several pages, always scoped to the session user's uid. */
 
@@ -30,8 +31,15 @@ export const getRules = cache(async (): Promise<MerchantRuleRow[]> => {
   return (await rulesCol(uid).get()).docs.map(toRule).sort((a, b) => a.merchant_pattern.localeCompare(b.merchant_pattern));
 });
 
-/** Transactions in [from, to), oldest first. Personal volumes are small, so a cap is enough. */
-export async function getTransactionsInRange(range: DateRange, limit = 50_000): Promise<TransactionRow[]> {
+/**
+ * Transactions in [from, to), oldest first. Personal volumes are small, so a
+ * cap is enough. Transfers between the user's own accounts are left out by
+ * default: moving money isn't spending or income.
+ */
+export async function getTransactionsInRange(
+  range: DateRange,
+  { includeInternal = false, limit = 50_000 }: { includeInternal?: boolean; limit?: number } = {},
+): Promise<TransactionRow[]> {
   const { uid } = await requireUser();
   const snap = await transactionsCol(uid)
     .where("occurredAt", ">=", range.from)
@@ -39,7 +47,8 @@ export async function getTransactionsInRange(range: DateRange, limit = 50_000): 
     .orderBy("occurredAt", "asc")
     .limit(limit)
     .get();
-  return snap.docs.map(toTransaction);
+  const rows = snap.docs.map(toTransaction);
+  return includeInternal ? rows : rows.filter((r) => !isInternalTransfer(r));
 }
 
 /** Most recent transactions first (for the list page and CSV export). */
@@ -73,3 +82,41 @@ export interface CategoryOption {
 export function toCategoryOptions(cats: CategoryRow[], t: Dict): CategoryOption[] {
   return cats.map((c) => ({ id: c.id, label: categoryLabel(c, t), color: c.color, icon: c.icon, slug: c.slug }));
 }
+
+export const getAccounts = cache(async (): Promise<AccountRow[]> => {
+  const { uid } = await requireUser();
+  const snap = await accountsCol(uid).orderBy("createdAt").get();
+  return snap.docs.map(toAccount);
+});
+
+export interface AccountWithBalance extends AccountRow, AccountBalance {}
+
+/**
+ * Every account with its current balance and this period's money in/out.
+ * One equality query per account (single-field index, no setup needed).
+ */
+export async function getAccountsWithBalances(period?: DateRange): Promise<AccountWithBalance[]> {
+  const { uid } = await requireUser();
+  const accounts = await getAccounts();
+  const lists = await Promise.all(
+    accounts.map((a) =>
+      transactionsCol(uid)
+        .where("accountId", "==", a.id)
+        .select("amount", "type", "kind", "occurredAt", "accountId", "transferId")
+        .get(),
+    ),
+  );
+  return accounts.map((a, i) => ({ ...a, ...accountBalance(a, lists[i].docs.map(toTransaction), period) }));
+}
+
+/** Short account info sent to client components. */
+export interface AccountOption {
+  id: string;
+  name: string;
+  color: string;
+  bank: string | null;
+  archived: boolean;
+}
+
+export const toAccountOptions = (accounts: AccountRow[]): AccountOption[] =>
+  accounts.map(({ id, name, color, bank, archived }) => ({ id, name, color, bank, archived }));

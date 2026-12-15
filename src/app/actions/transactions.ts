@@ -12,7 +12,7 @@ import { fmt } from "@/lib/i18n/dictionaries";
 import { getDict } from "@/lib/i18n/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { maskSensitive } from "@/lib/sms";
-import { loadCategorizer, rememberMerchantRules } from "@/lib/transactions";
+import { loadAccountMatcher, loadCategorizer, pairTransfersNear, rememberMerchantRules } from "@/lib/transactions";
 import { idInput, saveSmsInput, transactionInput, transactionUpdateInput } from "@/lib/validation";
 
 export interface ActionResult {
@@ -26,6 +26,7 @@ export interface ActionResult {
 function revalidateAll() {
   revalidatePath("/dashboard");
   revalidatePath("/transactions");
+  revalidatePath("/accounts");
 }
 
 /** gRPC status code Firestore uses when create() hits an existing document. */
@@ -40,7 +41,7 @@ export async function saveSmsTransactions(input: unknown): Promise<ActionResult>
   const parsed = saveSmsInput.safeParse(input);
   if (!parsed.success) return { error: t.errors.invalidInput };
 
-  const [profile, { categoryIds }] = await Promise.all([userDoc(uid).get(), loadCategorizer(uid)]);
+  const [profile, { categoryIds }, accounts] = await Promise.all([userDoc(uid).get(), loadCategorizer(uid), loadAccountMatcher(uid)]);
   const storeRaw = profile.get("storeRawSms") === true;
 
   // The dedup hash is the document id, so create() atomically refuses a
@@ -79,6 +80,7 @@ export async function saveSmsTransactions(input: unknown): Promise<ActionResult>
       paymentMethod: r.paymentMethod,
       source: "sms",
       rawSms: storeRaw && r.raw ? maskSensitive(r.raw) : null,
+      accountId: accounts.valid(r.accountId),
     });
     writes.push(
       writer
@@ -98,6 +100,11 @@ export async function saveSmsTransactions(input: unknown): Promise<ActionResult>
     console.error("[saveSms]", (e as Error).message);
     return { error: t.common.somethingWrong, saved };
   }
+
+  // Two SMS of one transfer between the user's own accounts → pair them.
+  await pairTransfersNear(uid, parsed.data.rows.filter((r) => r.accountId).map((r) => new Date(r.occurredAt))).catch((e) =>
+    console.error("[pairTransfers]", (e as Error).message),
+  );
 
   await rememberMerchantRules(
     uid,
@@ -128,6 +135,7 @@ function formToObject(formData: FormData) {
     bank: formData.get("bank"),
     cardLast4: formData.get("cardLast4"),
     note: formData.get("note"),
+    accountId: formData.get("accountId"),
     rememberRule: formData.get("rememberRule"),
   };
 }
@@ -148,7 +156,8 @@ export async function createTransaction(_: ActionResult, formData: FormData): Pr
   const occurred = fromLocalInputValue(v.occurredAt);
   if (!occurred) return { error: t.errors.dateRequired };
 
-  const { categoryIds, categorize } = await loadCategorizer(uid);
+  const [{ categoryIds, categorize }, accounts] = await Promise.all([loadCategorizer(uid), loadAccountMatcher(uid)]);
+  const accountId = accounts.valid(v.accountId);
   const kind = v.kind === "other" ? (v.type === "income" ? "deposit" : "purchase") : v.kind;
   const categoryId = v.categoryId && categoryIds.has(v.categoryId) ? v.categoryId : categorize(v.merchant, kind);
   const merchant = v.merchant ? maskSensitive(v.merchant) : null;
@@ -169,9 +178,11 @@ export async function createTransaction(_: ActionResult, formData: FormData): Pr
         cardLast4: v.cardLast4,
         note: v.note,
         source: "manual",
+        accountId,
       }),
       createdAt: FieldValue.serverTimestamp(),
     });
+    if (accountId) await pairTransfersNear(uid, [occurred]);
   } catch (e) {
     console.error("[createTransaction]", (e as Error).message);
     return { error: t.common.somethingWrong };
@@ -190,14 +201,18 @@ export async function updateTransaction(_: ActionResult, formData: FormData): Pr
   const occurred = fromLocalInputValue(v.occurredAt);
   if (!occurred) return { error: t.errors.dateRequired };
 
-  const { categoryIds } = await loadCategorizer(uid);
+  const [{ categoryIds }, accounts] = await Promise.all([loadCategorizer(uid), loadAccountMatcher(uid)]);
   const categoryId = v.categoryId && categoryIds.has(v.categoryId) ? v.categoryId : null;
   const merchant = v.merchant ? maskSensitive(v.merchant) : null;
+  const accountId = accounts.valid(v.accountId);
   const ref = transactionsCol(uid).doc(v.id);
 
   try {
-    // update() fails if the document doesn't exist under *this* user.
-    await ref.update({
+    const current = await ref.get();
+    if (!current.exists) return { error: t.errors.invalidInput };
+    const transferId = current.get("transferId") as string | null;
+    const batch = db().batch();
+    batch.update(ref, {
       amount: v.amount,
       type: v.type,
       kind: v.kind,
@@ -209,8 +224,18 @@ export async function updateTransaction(_: ActionResult, formData: FormData): Pr
       bank: v.bank,
       cardLast4: v.cardLast4,
       note: v.note,
+      accountId,
       updatedAt: FieldValue.serverTimestamp(),
     });
+    // Keep both legs of an own-account transfer in step (same amount and time).
+    if (transferId) {
+      const legs = await transactionsCol(uid).where("transferId", "==", transferId).get();
+      for (const leg of legs.docs) {
+        if (leg.id !== v.id) batch.update(leg.ref, { amount: v.amount, occurredAt: occurred, updatedAt: FieldValue.serverTimestamp() });
+      }
+    }
+    await batch.commit();
+    if (accountId && !transferId) await pairTransfersNear(uid, [occurred]);
   } catch (e) {
     console.error("[updateTransaction]", (e as Error).message);
     return { error: t.common.somethingWrong };
@@ -225,7 +250,18 @@ export async function deleteTransaction(id: string): Promise<ActionResult> {
   const { uid } = await requireUser();
   const parsed = idInput.safeParse({ id });
   if (!parsed.success) return { error: t.errors.invalidInput };
-  await transactionsCol(uid).doc(parsed.data.id).delete();
+  const ref = transactionsCol(uid).doc(parsed.data.id);
+  const snap = await ref.get();
+  const transferId = snap.get("transferId") as string | undefined;
+  if (transferId) {
+    // An own-account transfer is one movement: delete both legs together.
+    const legs = await transactionsCol(uid).where("transferId", "==", transferId).get();
+    const batch = db().batch();
+    for (const leg of legs.docs) batch.delete(leg.ref);
+    await batch.commit();
+  } else {
+    await ref.delete();
+  }
   revalidateAll();
   return { ok: true, message: t.common.deleted };
 }

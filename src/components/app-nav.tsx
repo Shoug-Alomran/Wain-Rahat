@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, List, LogOut, Plus, Settings, Tags } from "lucide-react";
+import { Landmark, LayoutDashboard, List, LogOut, Plus, Settings, Tags } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -12,6 +12,7 @@ function useItems() {
     { href: "/dashboard", label: t.nav.dashboard, Icon: LayoutDashboard },
     { href: "/transactions", label: t.nav.transactions, Icon: List },
     { href: "/add", label: t.nav.add, Icon: Plus, primary: true },
+    { href: "/accounts", label: t.nav.accounts, Icon: Landmark },
     { href: "/categories", label: t.nav.categories, Icon: Tags },
     { href: "/settings", label: t.nav.settings, Icon: Settings },
   ];
@@ -62,7 +63,7 @@ export function BottomNav() {
       className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur md:hidden no-print"
       aria-label={t.nav.menu}
     >
-      <ul className="mx-auto grid max-w-md grid-cols-5 px-2 pt-1.5">
+      <ul className="mx-auto grid max-w-lg grid-cols-6 px-1 pt-1.5">
         {items.map(({ href, label, Icon, primary }) => {
           const active = isActive(path, href);
           return (
@@ -70,7 +71,7 @@ export function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium ${
+                className={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-1 text-[10.5px] font-medium ${
                   active ? "text-primary" : "text-muted"
                 }`}
               >
